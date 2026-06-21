@@ -78,6 +78,14 @@ describe('CLI — help and routing', () => {
     assert.ok(stdout.includes('--count'));
     assert.ok(stdout.includes('--summary'));
   });
+
+  it('data study-history --help shows history options', () => {
+    const { stdout, exitCode } = run(['data', 'study-history', '--help']);
+    assert.equal(exitCode, 0);
+    assert.ok(stdout.includes('--from'));
+    assert.ok(stdout.includes('--to'));
+    assert.ok(stdout.includes('--types'));
+  });
 });
 
 describe('CLI — pine analyze (offline)', () => {

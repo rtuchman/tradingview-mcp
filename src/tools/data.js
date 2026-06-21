@@ -2,6 +2,12 @@ import { z } from 'zod';
 import { jsonResult } from './_format.js';
 import * as core from '../core/data.js';
 
+const booleanish = z.preprocess((value) => {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}, z.boolean());
+
 export function registerDataTools(server) {
   server.tool('data_get_ohlcv', 'Get OHLCV bar data from the chart. Use summary=true for compact stats instead of all bars (saves context).', {
     count: z.coerce.number().optional().describe('Number of bars to retrieve (max 500, default 100)'),
@@ -79,8 +85,31 @@ export function registerDataTools(server) {
     catch (err) { return jsonResult({ success: false, error: err.message }, true); }
   });
 
+  server.tool('data_get_pine_order_blocks', 'Read order block values from Pine box triads. Groups full block + upper half + lower half into {high, middle, low}. Useful for LuxAlgo Price Action Concepts order blocks.', {
+    study_filter: z.string().optional().describe('Substring to match study name. Use "Price Action Concepts" or "LuxAlgo" for LuxAlgo PAC.'),
+    verbose: z.coerce.boolean().optional().describe('Include source box IDs, coordinates, and colors used to build each order block.'),
+  }, async ({ study_filter, verbose }) => {
+    try { return jsonResult(await core.getPineOrderBlocks({ study_filter, verbose })); }
+    catch (err) { return jsonResult({ success: false, error: err.message }, true); }
+  });
+
   server.tool('data_get_study_values', 'Get current indicator values from the data window for all visible studies (RSI, MACD, Bollinger Bands, EMAs, custom indicators with plot()).', {}, async () => {
     try { return jsonResult(await core.getStudyValues()); }
+    catch (err) { return jsonResult({ success: false, error: err.message }, true); }
+  });
+
+  server.tool('data_get_study_history', 'Get historical plotted indicator values from loaded chart bars. Supports count or date range filters and works with rendered study plots.', {
+    study_filter: z.string().optional().describe('Substring to match study name, e.g. "LuxAlgo", "RSI", "Volume". Omit for all studies.'),
+    entity_id: z.string().optional().describe('Study entity ID from chart_get_state. Use this to target one exact study.'),
+    from: z.union([z.string(), z.number()]).optional().describe('Start time as ISO date/time or Unix timestamp. Only loaded chart bars are searched.'),
+    to: z.union([z.string(), z.number()]).optional().describe('End time as ISO date/time or Unix timestamp. Only loaded chart bars are searched.'),
+    count: z.coerce.number().optional().describe('Maximum bars to return (default 100, max 500). With from/to, returns the last count bars in the matched range.'),
+    visible_only: booleanish.optional().describe('Only include visible studies (default true). Set false to include hidden studies.'),
+    include_hidden_plots: booleanish.optional().describe('Include colorer/hidden/internal plot slots (default false). Useful for vendor indicators but noisier.'),
+    include_plot_types: z.array(z.string()).optional().describe('Optional whitelist of TradingView plot types to include, e.g. ["line", "shapes", "alertcondition"].'),
+    raw: booleanish.optional().describe('Include normalized raw study rows for debugging plot mapping (default false).'),
+  }, async (args) => {
+    try { return jsonResult(await core.getStudyHistory(args)); }
     catch (err) { return jsonResult({ success: false, error: err.message }, true); }
   });
 }

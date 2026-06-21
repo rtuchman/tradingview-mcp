@@ -24,7 +24,7 @@ register('values', {
 });
 
 register('data', {
-  description: 'Advanced data tools (lines, labels, tables, boxes, strategy, trades, equity, depth)',
+  description: 'Advanced data tools (lines, labels, tables, boxes, order blocks, study history, strategy, trades, equity, depth)',
   subcommands: new Map([
     ['lines', {
       description: 'Get Pine Script line.new() price levels',
@@ -57,6 +57,39 @@ register('data', {
         verbose: { type: 'boolean', short: 'v', description: 'Include raw box data' },
       },
       handler: (opts) => core.getPineBoxes({ study_filter: opts.filter, verbose: opts.verbose }),
+    }],
+    ['order-blocks', {
+      description: 'Get order block high/middle/low values from Pine box triads',
+      options: {
+        filter: { type: 'string', short: 'f', description: 'Filter by study name substring' },
+        verbose: { type: 'boolean', short: 'v', description: 'Include source box data' },
+      },
+      handler: (opts) => core.getPineOrderBlocks({ study_filter: opts.filter, verbose: opts.verbose }),
+    }],
+    ['study-history', {
+      description: 'Get historical plotted study values from loaded chart bars',
+      options: {
+        filter: { type: 'string', short: 'f', description: 'Filter by study name substring' },
+        entity: { type: 'string', short: 'e', description: 'Exact study entity ID from chart_get_state' },
+        from: { type: 'string', description: 'Start date/time as ISO string or Unix timestamp' },
+        to: { type: 'string', description: 'End date/time as ISO string or Unix timestamp' },
+        count: { type: 'string', short: 'n', description: 'Max bars to return (default 100, max 500)' },
+        all: { type: 'boolean', short: 'a', description: 'Include hidden studies' },
+        hidden: { type: 'boolean', description: 'Include hidden/colorer/internal plot slots' },
+        types: { type: 'string', description: 'Comma-separated plot type whitelist, e.g. line,shapes,alertcondition' },
+        raw: { type: 'boolean', description: 'Include normalized raw study rows' },
+      },
+      handler: (opts) => core.getStudyHistory({
+        study_filter: opts.filter,
+        entity_id: opts.entity,
+        from: opts.from,
+        to: opts.to,
+        count: opts.count ? Number(opts.count) : undefined,
+        visible_only: opts.all ? false : undefined,
+        include_hidden_plots: opts.hidden,
+        include_plot_types: opts.types ? String(opts.types).split(',').map(s => s.trim()).filter(Boolean) : undefined,
+        raw: opts.raw,
+      }),
     }],
     ['strategy', {
       description: 'Get strategy performance metrics',
